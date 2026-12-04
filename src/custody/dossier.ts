@@ -1,12 +1,14 @@
 import { inspectTransfer } from "./transfer.ts";
 import type { Transfer } from "./transfer.ts";
-import type { ObjectRecord, Observation } from "../assessment/evidence.ts";
+import type { ObjectRecord, Observation, Retraction } from "../assessment/evidence.ts";
 import type { Reading, Explanation } from "../climate/conditions.ts";
 
 export type DocumentRow = {
   point: string;
   departure: string | null;
   arrival: string | null;
+  departureRetraction: Retraction | null;
+  arrivalRetraction: Retraction | null;
   comparison: string;
   delta: number | null;
   reasons: string[];
@@ -20,6 +22,8 @@ export function inspectionDocument(object: ObjectRecord, transfer: Transfer, pho
     point: labels.get(row.anchorId) ?? row.anchorId,
     departure: row.departureId,
     arrival: row.arrivalId,
+    departureRetraction: row.departureRetraction,
+    arrivalRetraction: row.arrivalRetraction,
     comparison: row.comparison.kind,
     delta: row.comparison.deltaMm,
     reasons: row.comparison.reasons,
@@ -47,6 +51,14 @@ export function dossierText(document: ReturnType<typeof inspectionDocument>) {
     lines.push(`${item.point}: ${item.departure ?? "missing"} → ${item.arrival ?? "missing"} · ${item.comparison}`);
     if (item.delta !== null) lines.push(`  Change: ${item.delta.toFixed(2)} mm`);
     if (item.reasons.length) lines.push(`  Notes: ${item.reasons.join(", ")}`);
+    if (item.departureRetraction) {
+      lines.push(`  Dispatch evidence ${item.departure} withdrawn — ${item.departureRetraction.reason}. `
+        + "No comparable dispatch evidence for this point.");
+    }
+    if (item.arrivalRetraction) {
+      lines.push(`  Receipt evidence ${item.arrival} withdrawn — ${item.arrivalRetraction.reason}. `
+        + "No comparable receipt evidence for this point.");
+    }
   }
   lines.push("", "Environment");
   for (const reading of document.climate) {

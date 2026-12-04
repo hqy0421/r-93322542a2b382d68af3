@@ -52,7 +52,7 @@ function FieldBook({ session }: { session: Session }) {
           <View style={ui.row} accessibilityLabel="Workbook tools">
             {tools.map((item) => <Action key={item} text={item} selected={item === tool} onPress={() => setTool(item)} />)}
           </View>
-          {tool === "Photo library" && <PlateLibrary object={object} book={book} />}
+          {tool === "Photo library" && <PlateLibrary object={object} book={book} session={session} />}
           {tool === "Comparison history" && <ComparisonHistory object={object} book={book} />}
           {tool === "Environment" && <ClimateStudy object={object} book={book} />}
           {tool === "Excursions" && <ExcursionReview object={object} book={book} />}

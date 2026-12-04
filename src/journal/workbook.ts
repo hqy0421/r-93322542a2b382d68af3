@@ -1,4 +1,4 @@
-import { validateObservation } from "../assessment/evidence.ts";
+import { retractObservation, validateObservation } from "../assessment/evidence.ts";
 import type { ObjectRecord, Observation } from "../assessment/evidence.ts";
 import { validateReading } from "../climate/conditions.ts";
 import type { Explanation, Reading } from "../climate/conditions.ts";
@@ -26,6 +26,7 @@ export type Workbook = {
 export type Command =
   | CareCommand
   | { kind: "observe"; value: Omit<Observation, "id"> }
+  | { kind: "retract"; value: { objectId: string; observationId: string; reason: string; at: number } }
   | { kind: "read"; value: Omit<Reading, "id"> }
   | { kind: "explain"; value: Omit<Explanation, "id"> }
   | { kind: "dispatch"; value: { objectId: string; at: number; place: string } }
@@ -58,6 +59,13 @@ export function applyCommand(book: Workbook, command: Command): Workbook {
       const item = { ...command.value, id: `obs-${book.nextId}` };
       validateObservation(object, item);
       return { ...next, observations: [...book.observations, item] };
+    }
+    case "retract": {
+      const item = book.observations.find(row => row.id === command.value.observationId
+        && row.objectId === object.id);
+      if (!item) throw new Error("This observation was not found.");
+      const changed = retractObservation(item, command.value);
+      return { ...next, observations: book.observations.map(row => row.id === item.id ? changed : row) };
     }
     case "read": {
       const item = { ...command.value, id: `reading-${book.nextId}` };

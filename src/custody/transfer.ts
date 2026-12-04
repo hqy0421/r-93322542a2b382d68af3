@@ -43,6 +43,7 @@ export function inspectTransfer(
   if (transfer.objectId !== object.id) throw new Error("The transfer belongs to another object.");
   const byId = new Map(observations.filter(item => item.objectId === object.id).map(item => [item.id, item]));
   const arrival = new Map(transfer.in?.evidence.map(ref => [ref.anchorId, ref.observationId]));
+  const usable = (item: Observation | undefined) => (item && !item.retraction ? item : undefined);
   const rows = transfer.out.evidence.map(out => {
     const before = out.observationId ? byId.get(out.observationId) : undefined;
     const afterId = arrival.get(out.anchorId);
@@ -51,7 +52,9 @@ export function inspectTransfer(
       anchorId: out.anchorId,
       departureId: out.observationId,
       arrivalId: afterId ?? null,
-      comparison: compare(before, after),
+      departureRetraction: before?.retraction ?? null,
+      arrivalRetraction: after?.retraction ?? null,
+      comparison: compare(usable(before), usable(after)),
     };
   });
   return {

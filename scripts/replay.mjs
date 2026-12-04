@@ -36,3 +36,14 @@ assert.equal(latest.rows[0].comparison.kind, "stable");
 assert.equal(latest.rows[0].departureId, "obs-11");
 assert.equal(latest.rows[0].arrivalId, "obs-13");
 console.log("Reopened receipt", latest.rows[0]);
+await session.submit({ kind: "retract", value: {
+  objectId: input.objectId, observationId: "obs-11",
+  reason: "Photographed the foot ring instead of the rim.", at: time + 3,
+} });
+const current = session.snapshot();
+const reviewed = inspectTransfer(current.transfers.at(-1), current.objects[0], current.observations, current.readings, current.notes, Date.now());
+assert.equal(reviewed.rows[0].departureId, "obs-11");
+assert.equal(reviewed.rows[0].departureRetraction.reason, "Photographed the foot ring instead of the rim.");
+assert.equal(reviewed.rows[0].comparison.kind, "uncertain");
+assert.equal(reviewed.rows[0].comparison.beforeMm, null);
+console.log("Withdrawn dispatch basis", reviewed.rows[0]);

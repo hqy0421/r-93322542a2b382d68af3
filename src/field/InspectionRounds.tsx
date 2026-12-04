@@ -107,6 +107,9 @@ export function InspectionRounds({ object, book, session }: { object: ObjectReco
         <Text style={ui.body}>{point.visit.note}</Text>
         <Text style={ui.muted}>{point.visit.operator} · {timeLabel(point.visit.at)} · {point.visit.observationId}</Text>
       </>}
+      {point.observation?.retraction && <Text style={ui.error}>
+        Photograph withdrawn {timeLabel(point.observation.retraction.at)} · {point.observation.retraction.reason}
+      </Text>}
       {point.comparison && <ComparisonView result={point.comparison} />}
       {(point.state === "pending" && !round?.completion || point.observation) && <Action
         text={entryId === point.id ? "Close evidence" : point.observation ? "Show evidence" : "Record point"}

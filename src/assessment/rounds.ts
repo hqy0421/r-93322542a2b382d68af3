@@ -49,6 +49,7 @@ export function noteRoundInspection(round: InspectionRound, photos: readonly Obs
   if (!photo || photo.objectId !== round.objectId || photo.anchorId !== input.anchorId || photo.capturedAt > input.at) {
     throw new Error("Choose a photograph from this object and point captured before this inspection.");
   }
+  if (photo.retraction) throw new Error("A withdrawn photograph cannot record a new inspection.");
   const visit = {
     anchorId: input.anchorId, observationId: photo.id, at: input.at,
     note: boundedText(input.note, "an inspection note", 500),
@@ -82,13 +83,16 @@ export function viewRound(round: InspectionRound, object: ObjectRecord, photos: 
   if (round.objectId !== object.id) throw new Error("Round belongs to another object.");
   const points = round.anchors.map((id): RoundPoint => {
     const visit = round.visits.find((row) => row.anchorId === id);
-    const plate = observationsFor(photos, object.id, id);
-    const photo = visit ? plate.find((row) => row.id === visit.observationId) : undefined;
-    const earlier = photo && plate.find((row) => row.id !== photo.id && row.capturedAt < photo.capturedAt);
+    const record = observationsFor(photos, object.id, id, { includeRetracted: true });
+    const current = record.filter((row) => !row.retraction);
+    const photo = visit ? record.find((row) => row.id === visit.observationId) : undefined;
+    const earlier = photo && !photo.retraction
+      ? current.find((row) => row.id !== photo.id && row.capturedAt < photo.capturedAt)
+      : undefined;
     return {
       id, label: object.anchors.find((row) => row.id === id)?.label ?? id, visit, observation: photo,
       state: !visit ? "pending" : !photo ? "missing-evidence" : "complete",
-      alternatives: visit ? [] : plate,
+      alternatives: visit ? [] : current,
       comparison: earlier && photo ? compare(earlier, photo) : undefined,
     };
   });

@@ -1,5 +1,5 @@
 import { compare, measure, observationsFor } from "./evidence.ts";
-import type { Comparison, ObjectRecord, Observation } from "./evidence.ts";
+import type { Comparison, ObjectRecord, Observation, Retraction } from "./evidence.ts";
 import type { View } from "../optics/geometry.ts";
 
 export type PlateQuery = {
@@ -19,6 +19,7 @@ export type ObservationPlate = {
   lengthMm: number | null;
   status: "measurable" | "visual";
   reason: string | null;
+  retraction: Retraction | null;
   temporalRank: number;
 };
 export type AnchorReview = {
@@ -26,6 +27,7 @@ export type AnchorReview = {
   label: string;
   total: number;
   measured: number;
+  retracted: number;
   newest?: ObservationPlate;
   earlier?: ObservationPlate;
   comparison: Comparison;
@@ -44,7 +46,8 @@ function meetsQuery(row: ObservationPlate, query: PlateQuery, terms: readonly st
   if (query.source && item.media.location !== query.source) return false;
   if (query.from !== undefined && item.capturedAt < query.from) return false;
   if (query.through !== undefined && item.capturedAt > query.through) return false;
-  const content = [item.id, row.anchor, item.note, item.view, item.media.location, row.reason ?? ""]
+  const content = [item.id, row.anchor, item.note, item.view, item.media.location, row.reason ?? "",
+    row.retraction ? `withdrawn ${row.retraction.reason}` : ""]
     .join(" ").toLowerCase();
   return terms.every((term) => content.includes(term));
 }
@@ -56,6 +59,7 @@ function plate(item: Observation, anchor: string, index: number): ObservationPla
     lengthMm: answer.millimeters,
     status: answer.millimeters === null ? "visual" : "measurable",
     reason: answer.issue ?? (answer.millimeters === null ? "missing-trace" : null),
+    retraction: item.retraction ?? null,
   };
 }
 
@@ -89,21 +93,26 @@ export function plateInventory(object: ObjectRecord, evidence: readonly Observat
   const all: ObservationPlate[] = [];
   const anchors: AnchorReview[] = [];
   for (const anchor of object.anchors) {
-    const rows = observationsFor(evidence, object.id, anchor.id).map((item, i) => plate(item, anchor.label, i));
+    const rows = observationsFor(evidence, object.id, anchor.id, { includeRetracted: true })
+      .map((item, i) => plate(item, anchor.label, i));
+    const current = rows.filter((row) => !row.retraction);
     all.push(...rows);
     anchors.push({
-      id: anchor.id, label: anchor.label, total: rows.length,
-      measured: rows.filter((row) => row.status === "measurable").length,
-      newest: rows[0], earlier: rows[1],
-      comparison: compare(rows[1]?.item, rows[0]?.item),
-      views: rollup(rows),
+      id: anchor.id, label: anchor.label, total: current.length,
+      measured: current.filter((row) => row.status === "measurable").length,
+      retracted: rows.length - current.length,
+      newest: current[0], earlier: current[1],
+      comparison: compare(current[1]?.item, current[0]?.item),
+      views: rollup(current),
     });
   }
   const filtered = all.filter((row) => meetsQuery(row, query, terms))
     .sort((a, b) => b.item.capturedAt - a.item.capturedAt || a.item.id.localeCompare(b.item.id, "en", { numeric: true }));
+  const usable = all.filter((row) => !row.retraction);
   return {
     objectId: object.id, anchors, observations: filtered,
-    total: all.length, measurable: all.filter((row) => row.status === "measurable").length,
-    visual: all.filter((row) => row.status === "visual").length,
+    total: usable.length, measurable: usable.filter((row) => row.status === "measurable").length,
+    visual: usable.filter((row) => row.status === "visual").length,
+    retracted: all.length - usable.length,
   };
 }

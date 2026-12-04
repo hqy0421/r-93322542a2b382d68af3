@@ -23,6 +23,14 @@ function Dossier({ transfer, object, book }: { transfer: Transfer; object: Objec
               ? <Action text={`Receipt ${row.arrivalId}`} selected={photoId === row.arrivalId} onPress={() => setPhotoId(row.arrivalId!)} />
               : <Text style={ui.muted}>Receipt evidence missing</Text>}
           </View>
+          {row.departureRetraction && <Text style={ui.error}>
+            Dispatch evidence {row.departureId} was withdrawn — {row.departureRetraction.reason}{" "}
+            This point has no comparable dispatch evidence.
+          </Text>}
+          {row.arrivalRetraction && <Text style={ui.error}>
+            Receipt evidence {row.arrivalId} was withdrawn — {row.arrivalRetraction.reason}{" "}
+            This point has no comparable receipt evidence.
+          </Text>}
           <ComparisonView result={row.comparison} />
         </Panel>
       ))}

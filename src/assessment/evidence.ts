@@ -11,6 +11,7 @@ export type ObjectRecord = {
   anchors: Anchor[];
 };
 export type Media = Size & { location: "sample" | "device"; ref: string };
+export type Retraction = { at: number; reason: string };
 export type Observation = {
   id: string;
   objectId: string;
@@ -21,6 +22,7 @@ export type Observation = {
   ruler: Ruler | null;
   trace: Point[];
   note: string;
+  retraction?: Retraction;
 };
 
 export function validateObservation(object: ObjectRecord, evidence: Observation): void {
@@ -46,11 +48,21 @@ export function validateObservation(object: ObjectRecord, evidence: Observation)
   }
 }
 
+export function retractObservation(evidence: Observation, input: { at: number; reason: string }): Observation {
+  if (evidence.retraction) throw new Error("This observation has already been withdrawn.");
+  if (!Number.isSafeInteger(input.at) || Math.abs(input.at) > 8.64e15) throw new Error("Enter a valid time.");
+  const reason = input.reason.trim();
+  if (!reason || reason.length > 300) throw new Error("Enter a withdrawal reason using at most 300 characters.");
+  return { ...evidence, retraction: { at: input.at, reason } };
+}
+
 export function observationsFor(
   observations: readonly Observation[], objectId: string, anchorId: string,
+  options: { includeRetracted?: boolean } = {},
 ): Observation[] {
   return observations
-    .filter(item => item.objectId === objectId && item.anchorId === anchorId)
+    .filter(item => item.objectId === objectId && item.anchorId === anchorId
+      && (options.includeRetracted || !item.retraction))
     .sort((a, b) => b.capturedAt - a.capturedAt || b.id.localeCompare(a.id, "en", { numeric: true }));
 }
 

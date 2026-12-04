@@ -82,7 +82,7 @@ export function CustodyRegister({ object, book }: { object: ObjectRecord; book: 
 
 function Findings({ item, labels }: { item: TransferRow; labels: (value: readonly string[]) => string[] }) {
   const groups = [
-    ["Missing", item.missingAnchors], ["Uncertain", item.uncertainAnchors],
+    ["Missing", item.missingAnchors], ["Withdrawn", item.retractedAnchors], ["Uncertain", item.uncertainAnchors],
     ["Longer trace", item.longerAnchors], ["Shorter trace", item.shorterAnchors],
   ] as const;
   return <>

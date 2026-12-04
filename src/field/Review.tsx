@@ -39,6 +39,13 @@ export function EvidencePhoto({ observation }: { observation: Observation }) {
   const length = measure(observation);
   return (
     <View style={ui.stack}>
+      {observation.retraction && (
+        <View style={ui.warn}>
+          <Text style={ui.error}>Withdrawn {timeLabel(observation.retraction.at)}</Text>
+          <Text style={ui.body}>{observation.retraction.reason}</Text>
+          <Text style={ui.muted}>Retained for the record · not usable as current evidence</Text>
+        </View>
+      )}
       <PhotoCanvas media={observation.media}
         ruler={observation.ruler ? [observation.ruler.from, observation.ruler.to] : []} trace={observation.trace} />
       <Text style={ui.muted}>{observation.id} · {timeLabel(observation.capturedAt)} · {observation.view}</Text>
@@ -78,6 +85,9 @@ function Pairs({ items }: { items: Observation[] }) {
 
 export function Review({ object, book }: { object: ObjectRecord; book: Workbook }) {
   const [anchorId, setAnchor] = useState(object.anchors[0].id);
+  const record = observationsFor(book.observations, object.id, anchorId, { includeRetracted: true });
+  const items = record.filter(item => !item.retraction);
+  const withdrawn = record.length - items.length;
   return (
     <View style={ui.stack}>
       <Text style={ui.title}>Reinspect condition</Text>
@@ -87,7 +97,10 @@ export function Review({ object, book }: { object: ObjectRecord; book: Workbook 
             <Action key={anchor.id} text={anchor.label} selected={anchor.id === anchorId} onPress={() => setAnchor(anchor.id)} />)}
         </View>
       </Panel>
-      <Pairs key={anchorId} items={observationsFor(book.observations, object.id, anchorId)} />
+      {withdrawn > 0 && <Text style={ui.muted}>
+        {withdrawn} withdrawn {withdrawn === 1 ? "photograph is" : "photographs are"} excluded from re-inspection.
+      </Text>}
+      <Pairs key={anchorId} items={items} />
     </View>
   );
 }

@@ -4,8 +4,8 @@ import { plateInventory } from "../assessment/inventory.ts";
 import type { ObjectRecord } from "../assessment/evidence.ts";
 import type { View as PhotoView } from "../optics/geometry.ts";
 import { orientationLabel, photoAnalysis } from "../optics/capture-quality.ts";
-import type { Workbook } from "../journal/workbook.ts";
-import { Action, Entry, Panel, timeLabel, ui } from "./design.tsx";
+import type { Session, Workbook } from "../journal/workbook.ts";
+import { Action, Entry, Panel, errorText, timeLabel, ui } from "./design.tsx";
 import { ComparisonView, EvidencePhoto, comparisonReason } from "./Review.tsx";
 
 const sourceOptions = ["all", "sample", "device"] as const;
@@ -13,7 +13,7 @@ const qualities = ["all", "measurable", "visual"] as const;
 const directions = ["all", "front", "reverse", "oblique"] as const;
 const page = 8;
 
-export function PlateLibrary({ object, book }: { object: ObjectRecord; book: Workbook }) {
+export function PlateLibrary({ object, book, session }: { object: ObjectRecord; book: Workbook; session: Session }) {
   const [anchor, setAnchor] = useState("");
   const [search, setSearch] = useState("");
   const [quality, setQuality] = useState<typeof qualities[number]>("all");
@@ -21,6 +21,9 @@ export function PlateLibrary({ object, book }: { object: ObjectRecord; book: Wor
   const [source, setSource] = useState<typeof sourceOptions[number]>("all");
   const [visible, setVisible] = useState(page);
   const [chosen, setChosen] = useState("");
+  const [reason, setReason] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState("");
   const result = useMemo(() => plateInventory(object, book.observations, {
     objectId: object.id,
     anchorId: anchor || undefined,
@@ -35,6 +38,24 @@ export function PlateLibrary({ object, book }: { object: ObjectRecord; book: Wor
   function resetPage() {
     setVisible(page);
     setChosen("");
+  }
+
+  async function retract() {
+    if (!detail || busy) return;
+    setBusy(true);
+    setNotice("");
+    try {
+      await session.submit({
+        kind: "retract",
+        value: { objectId: object.id, observationId: detail.item.id, reason, at: Date.now() },
+      });
+      setReason("");
+      setNotice(`Withdrawn ${detail.item.id}. Signed records keep the original reference and this reason.`);
+    } catch (failure) {
+      setNotice(errorText(failure));
+    } finally {
+      setBusy(false);
+    }
   }
 
   return <View style={ui.stack}>
@@ -65,6 +86,9 @@ export function PlateLibrary({ object, book }: { object: ObjectRecord; book: Wor
     {anchor && result.anchors.filter((row) => row.id === anchor).map((row) =>
       <Panel key={row.id} title={row.label}>
         <Text style={ui.body}>{row.measured} measured of {row.total} photographs</Text>
+        {row.retracted > 0 && <Text style={ui.muted}>
+          {row.retracted} withdrawn {row.retracted === 1 ? "photograph" : "photographs"} excluded from these counts
+        </Text>}
         {row.views.map(({ view, count }) => <Text key={view} style={ui.muted}>{view} · {count}</Text>)}
         <Text style={ui.body}>Most recent pair</Text>
         <ComparisonView result={row.comparison} />
@@ -79,6 +103,7 @@ export function PlateLibrary({ object, book }: { object: ObjectRecord; book: Wor
           <Text style={ui.body}>{row.lengthMm === null
             ? comparisonReason(row.reason ?? "missing-trace")
             : `${row.lengthMm.toFixed(2)} mm`}</Text>
+          {row.retraction && <Text style={ui.error}>Withdrawn {timeLabel(row.retraction.at)} · {row.retraction.reason}</Text>}
         </View>)}
       {visible < result.observations.length && <Action text="Show more photographs"
         onPress={() => setVisible((size) => size + page)} />}
@@ -95,6 +120,13 @@ export function PlateLibrary({ object, book }: { object: ObjectRecord; book: Wor
       </Text>}
       {analysis.notes.map((note) => <Text key={note.message}
         style={note.level === "review" ? ui.error : ui.muted}>{note.message}</Text>)}
+      {!detail.item.retraction && <>
+        <Entry label="Withdrawal reason" value={reason} onChange={setReason} multiline />
+        <Action text="Withdraw this observation" disabled={busy || !reason.trim()} onPress={() => void retract()} />
+        <Text style={ui.muted}>Withdrawal keeps the record and reason, hides the photo from current
+          re-inspection, and marks signed checkpoints that relied on it.</Text>
+      </>}
+      {notice ? <Text style={ui.body} accessibilityLiveRegion="polite">{notice}</Text> : null}
     </Panel>}
   </View>;
 }

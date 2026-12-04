@@ -19,6 +19,7 @@ export type TransferRow = {
   departureReady: number;
   arrivalReady: number;
   missingAnchors: string[];
+  retractedAnchors: string[];
   uncertainAnchors: string[];
   longerAnchors: string[];
   shorterAnchors: string[];
@@ -36,6 +37,8 @@ function oneRow(input: TransferInput, transfer: Transfer): TransferRow {
   const rows = interpretation.rows;
   const missingAnchors = rows.filter((row) => !row.departureId || Boolean(transfer.in && !row.arrivalId))
     .map((row) => row.anchorId);
+  const retractedAnchors = rows.filter((row) => row.departureRetraction || row.arrivalRetraction)
+    .map((row) => row.anchorId);
   const uncertainAnchors = rows.filter((row) => row.arrivalId && row.comparison.kind === "uncertain")
     .map((row) => row.anchorId);
   return {
@@ -43,7 +46,7 @@ function oneRow(input: TransferInput, transfer: Transfer): TransferRow {
     elapsedMinutes: Math.floor((end - transfer.out.at) / 60000),
     departureReady: rows.filter((row) => row.departureId).length,
     arrivalReady: rows.filter((row) => row.arrivalId).length,
-    missingAnchors, uncertainAnchors,
+    missingAnchors, retractedAnchors, uncertainAnchors,
     longerAnchors: rows.filter((row) => row.comparison.kind === "longer").map((row) => row.anchorId),
     shorterAnchors: rows.filter((row) => row.comparison.kind === "shorter").map((row) => row.anchorId),
     climateRecords: interpretation.climate.readings.length,
@@ -53,7 +56,7 @@ function oneRow(input: TransferInput, transfer: Transfer): TransferRow {
 }
 
 export function needsReview(row: TransferRow) {
-  return row.missingAnchors.length > 0 || row.uncertainAnchors.length > 0 ||
+  return row.missingAnchors.length > 0 || row.retractedAnchors.length > 0 || row.uncertainAnchors.length > 0 ||
     row.longerAnchors.length > 0 || row.shorterAnchors.length > 0 || row.excursions > 0;
 }
 
